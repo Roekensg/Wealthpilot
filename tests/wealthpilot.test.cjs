@@ -50,7 +50,7 @@ function change(setting,value){
  assert.equal(JSON.parse(storage.get('wp-sort')),'risk');
  click({action:'tab',tab:'types'});
  assert.match(app.innerHTML,/Per categorie/);
- for(const type of types)assert.ok(app.innerHTML.includes(catalog.find(a=>a.category===type).name.split(' ')[0]),'missing type '+type);
+ for(const label of ['ETF’s','Aandelen','Obligaties','Vastgoed','Goud','Geldmarkt','Crypto'])assert.ok(app.innerHTML.includes(label),'missing type '+label);
  click({action:'category',category:'geldmarkt'});
  assert.match(app.innerHTML,/Per categorie · Geldmarkt/);
  assert.match(app.innerHTML,/2 getoond/);
