@@ -21,7 +21,7 @@ logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
 
 # These are an explicitly curated *research universe*, not a claim that every
 # instrument can be bought through every Belgian broker. "family" is used to
-# avoid near-duplicate exposures dominating the top 10.
+# avoid near-duplicate exposures dominating the top 30.
 CATALOG = [
     # European-listed UCITS ETFs; quoted in EUR on these exchange listings.
     dict(ticker='VWCE.DE', name='Vanguard FTSE All-World', category='etf', family='global', focus='Wereldwijd aandelen', currency='EUR', description='Brede wereldspreiding, ontwikkelde én opkomende landen.', caution='Wereldaandelen kunnen jarenlang dalen.'),
@@ -34,6 +34,9 @@ CATALOG = [
     dict(ticker='ZPRV.DE', name='SPDR USA Small Cap Value', category='etf', family='value', focus='VS small-cap value', currency='EUR', description='Kleine Amerikaanse ondernemingen met waardefactor.', caution='Cyclisch en relatief volatiel.'),
     dict(ticker='XDEM.DE', name='Xtrackers MSCI World Momentum', category='etf', family='factor', focus='Momentumfactor', currency='EUR', description='Selectie van ontwikkelde-marktaandelen op momentum.', caution='Factoren kunnen lange periodes achterblijven.'),
     dict(ticker='EXSA.DE', name='iShares STOXX Europe 600', category='etf', family='europe', focus='Europese aandelen', currency='EUR', description='Spreiding over grote, middelgrote en kleine EU-bedrijven.', caution='Regionale concentratie op Europa.'),
+    # Cashlike UCITS ETF instruments; not bank deposits or capital-guaranteed.
+    dict(ticker='XEON.DE', name='Xtrackers II EUR Overnight Rate Swap 1C', category='geldmarkt', family='overnight', focus='Kortlopende eurogeldmarktrente', currency='EUR', description='UCITS-ETF die via een swap de euro-overnachtrente benadert. Voor een korte horizon om te onderzoeken.', caution='Geen bankdeposito of kapitaalgarantie. Tegenpartij-, rente-, markt- en productrisico, plus kosten en Belgische fiscaliteit.'),
+    dict(ticker='CSH2.PA', name='Amundi Smart Overnight Return', category='geldmarkt', family='overnight', focus='Euro geldmarktstrategie', currency='EUR', description='UCITS-ETF gericht op eurogeldmarktrendement; voor kortere termijnen om te vergelijken.', caution='Geen gegarandeerd rendement of depositogarantie. Controleer swaps, kosten, broker, KID en fiscaliteit.'),
     # Fixed-income UCITS ETFs are an indirect way of tracking bonds.
     dict(ticker='EUNA.DE', name='iShares Core Global Aggregate Bond', category='obligaties', family='globalbond', focus='Wereldwijde obligaties', currency='EUR', description='Breed gespreide investment-grade obligaties.', caution='Renteverhogingen kunnen obligatiekoersen drukken.'),
     dict(ticker='VAGF.DE', name='Vanguard Global Aggregate Bond', category='obligaties', family='globalbond', focus='Wereldwijde obligaties', currency='EUR', description='Gespreide obligaties als defensievere portefeuillebouwsteen.', caution='Koers-, rente- en kredietrisico blijven bestaan.'),
