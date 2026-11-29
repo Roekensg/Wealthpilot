@@ -23,6 +23,14 @@ jobs:
     steps:
       - name: Bestanden ophalen
         uses: actions/checkout@v4
+      - name: JavaScript syntax controleren
+        run: |
+          node --check app.js
+          node --check catalog.js
+          node --check sw.js
+          node --check tests/wealthpilot.test.cjs
+      - name: Beleggingsradar en filters testen
+        run: node tests/wealthpilot.test.cjs
       - name: Python installeren
         uses: actions/setup-python@v5
         with:
