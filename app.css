@@ -36,3 +36,11 @@
 .page-title{font-size:30px;margin:9px 0 0}
 .nav-inner{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:360px){.type-grid{grid-template-columns:1fr 1fr}.guide-bottom{align-items:flex-start;flex-direction:column}.guide-button{width:100%}}
+
+/* WealthPilot v2 · accessible sorting and responsive controls */
+.sorting-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 11px;color:#79879a}
+.sorting-bar label{font-size:11px;font-weight:650;display:flex;align-items:center;gap:8px;min-width:0}
+.sorting-bar select{background:#fff;border:1px solid #e4e9f1;border-radius:10px;color:#243651;max-width:180px;padding:8px 7px;font-size:11px;font-weight:750}
+.sorting-bar>span{font-size:10px;white-space:nowrap}
+.type-tile:focus-visible,.type-group>summary:focus-visible,.guide-button:focus-visible{outline:3px solid #a8b9ff;outline-offset:3px}
+@media(max-width:390px){.sort-bar>span{display:none}.sorting-bar{align-items:flex-start;flex-direction:column;gap:7px}.sorting-bar select{max-width:200px}}
