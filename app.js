@@ -86,33 +86,31 @@
       .sort((a,b)=>(b.match??-1)-(a.match??-1)||a.name.localeCompare(b.name));
   }
   function takeTop(items){
-    if(!state.market.length){
-      // Not a real recommendation/ranking; simply demonstrate broad research scope.
-      const choices=['VWCE.DE','SPYI.DE','EUNA.DE','SXR8.DE','ASML.AS','MSFT','GOOGL','SU.PA','4GLD.DE','O'];
-      return [...items].sort((a,b)=>(choices.indexOf(a.ticker)===-1?999:choices.indexOf(a.ticker))-(choices.indexOf(b.ticker)===-1?999:choices.indexOf(b.ticker))).slice(0,10);
-    }
-    if(state.category!=='alles'||state.search) return items.slice(0,10);
-    const limits = {
-      defensief:{etf:4,aandelen:2,obligaties:3,vastgoed:1,goud:1,crypto:0},
-      gebalanceerd:{etf:4,aandelen:4,obligaties:2,vastgoed:2,goud:1,crypto:0},
-      groei:{etf:4,aandelen:5,obligaties:1,vastgoed:2,goud:1,crypto:1}
-    }[state.risk];
-    const result=[],categories={},families={};
-    const pool=items.slice();
-    while(result.length<10&&pool.length){
-      let winner=-1, high=-Infinity;
-      for(let i=0;i<pool.length;i++){
-        const a=pool[i],cat=a.category;
-        if((categories[cat]||0)>=limits[cat])continue;
-        const adjustment=(categories[cat]||0)*2.8+(families[a.family]||0)*8.5;
-        const adjusted=a.match-adjustment;
-        if(adjusted>high){high=adjusted;winner=i;}
-      }
-      if(winner<0)break;
-      const item=pool.splice(winner,1)[0];
+    const limit = 30;
+    if(!state.market.length) return items.slice(0, limit);
+    if(state.category !== 'alles' || state.search) return items.slice(0, limit);
+    // Keep broad categories visible; avoid ranking thirty nearly identical ETFs.
+    const pool = items.slice(), result = [], byCategory = {}, byFamily = {};
+    const allowed = [...new Set(pool.map(a => a.category))];
+    for(const category of allowed){
+      const idx = pool.findIndex(a => a.category === category);
+      if(idx < 0 || result.length >= limit) continue;
+      const item = pool.splice(idx,1)[0];
       result.push(item);
-      categories[item.category]=(categories[item.category]||0)+1;
-      families[item.family]=(families[item.family]||0)+1;
+      byCategory[item.category] = 1;
+      byFamily[item.family] = 1;
+    }
+    while(result.length < limit && pool.length){
+      let pick = 0, highest = -Infinity;
+      for(let i=0;i<pool.length;i++){
+        const a=pool[i];
+        const adjusted=(a.match??0)-(byCategory[a.category]||0)*1.8-(byFamily[a.family]||0)*5;
+        if(adjusted>highest){highest=adjusted;pick=i;}
+      }
+      const item=pool.splice(pick,1)[0];
+      result.push(item);
+      byCategory[item.category]=(byCategory[item.category]||0)+1;
+      byFamily[item.family]=(byFamily[item.family]||0)+1;
     }
     return result;
   }
@@ -157,8 +155,8 @@
     const freshnessValue=freshness(),choices=takeTop(rankedCandidates()),count=state.market.length||catalog.length,quoted=state.market.length>0;
     return `${header()}<section class="hero"><div class="eyebrow">JE PERSOONLIJKE BELEGGINGSRADAR</div><h1>Groei begint met overzicht.</h1><p>De interessantste kandidaten om verder te onderzoeken. Gebouwd voor jaren, niet voor minuten.</p><div class="hero-meta"><span>${count} beleggingen in de radar</span><span class="hero-pill">HORIZON ${Number(state.horizon)} JAAR</span></div></section>
       <div class="statusbar"><span class="dot ${freshnessValue.status==='fresh'?'':freshnessValue.status}"></span><span>${esc(freshnessValue.text)}</span></div>
-      ${!quoted?`<div class="notice">${icons.info}<span><strong>Voorbeeldselectie, geen actuele top 10.</strong> De app bevat al een beleggingencatalogus. De echte scores, grafieken en rangschikking verschijnen zodra de marktdataverbinding op GitHub Pages draait.</span></div>`:''}
-      <div class="section-head"><div><h2>${state.category==='alles'?'De top 10':`Top 10 · ${names[state.category]}`}</h2><p>${quoted?'Gerangschikt op trends, spreiding en risico':'Voorbeeld van de beleggingen die worden opgevolgd'}</p></div><button type="button" class="text-link" data-action="method">Hoe werkt dit? ›</button></div>
+      ${!quoted?`<div class="notice">${icons.info}<span><strong>Voorbeeldselectie, geen actuele top 30.</strong> De app bevat al een beleggingencatalogus. De echte scores, grafieken en rangschikking verschijnen zodra de marktdataverbinding op GitHub Pages draait.</span></div>`:''}
+      <div class="section-head"><div><h2>${state.category==='alles'?'De top 30':`Per categorie · ${names[state.category]}`}</h2><p>${quoted?'Gerangschikt op trends, spreiding en risico':'Voorbeeld van de beleggingen die worden opgevolgd'}</p></div><button type="button" class="text-link" data-action="method">Hoe werkt dit? ›</button></div>
       <div class="controls"><label class="control"><div><span class="control-label">Jouw risicoprofiel</span><select id="risk-input" data-setting="risk" aria-label="Risicoprofiel"><option value="defensief" ${state.risk==='defensief'?'selected':''}>Defensief</option><option value="gebalanceerd" ${state.risk==='gebalanceerd'?'selected':''}>Gebalanceerd</option><option value="groei" ${state.risk==='groei'?'selected':''}>Groeigericht</option></select></div><span class="chevron">⌄</span></label><label class="control"><div><span class="control-label">Beleggingshorizon</span><select id="horizon-input" data-setting="horizon" aria-label="Beleggingshorizon"><option value="5" ${state.horizon==5?'selected':''}>5 jaar</option><option value="10" ${state.horizon==10?'selected':''}>10 jaar</option><option value="15" ${state.horizon==15?'selected':''}>15 jaar</option><option value="20" ${state.horizon==20?'selected':''}>20 jaar</option></select></div><span class="chevron">⌄</span></label></div>
       <div class="filters" role="group" aria-label="Beleggingstype">${Object.entries(names).map(([key,value])=>`<button type="button" class="pill ${state.category===key?'active':''}" data-action="category" data-category="${key}" aria-pressed="${state.category===key}">${value}</button>`).join('')}</div>
       <label class="search-wrap">${icons.search}<input id="search-field" placeholder="Zoek een aandeel, ETF, ticker…" type="search" autocomplete="off" value="${esc(state.search)}" aria-label="Zoek beleggingen"></label>
@@ -183,7 +181,7 @@
     const total=Math.max(0,+state.startCapital||0)+Math.max(0,+state.monthly||0)*12*(Math.max(1,+state.calculatorYears||1));
     return `${header()}<div class="eyebrow">INZICHT EN SIMULATIE</div><h1 style="font-size:30px;margin:9px 0 0">Denk in jaren.</h1><p class="intro-line">Een sterke belegging bouw je meestal met spreiding, discipline en tijd — niet door elke koersbeweging te volgen.</p>
     <section class="small-card"><div class="eyebrow">VERMOGENSSIMULATOR</div><h3 style="margin-top:6px">Wat kan periodiek beleggen opbouwen?</h3><p>Voorbeeldberekening met vaste jaarlijkse groeipercentages, zonder garantie.</p><div class="form-row"><label for="cap-input">Startbedrag (€)</label><input data-calc="startCapital" id="cap-input" type="number" min="0" max="100000000" step="500" value="${state.startCapital}"></div><div class="form-row"><label for="month-input">Per maand (€)</label><input data-calc="monthly" id="month-input" type="number" min="0" max="10000000" step="50" value="${state.monthly}"></div><div class="form-row"><label for="years-input">Aantal jaren</label><input data-calc="calculatorYears" id="years-input" type="number" min="1" max="50" step="1" value="${state.calculatorYears}"></div><div class="mini-divider"></div><div class="key-value"><span>Totaal zelf ingelegd</span><b id="own-invested">${euro(total)}</b></div><div class="scenario-row" id="scenarios">${[3,5,7].map((p,i)=>`<div class="scenario"><span>${p}% per jaar</span><strong>${euro(values[i]).replace(/,00(?=\s*€)/,'')}</strong><small>hypothetisch</small></div>`).join('')}</div><p class="source">Vereenvoudigde samengestelde-rente-berekening. Geen verwachting, inflatiecorrectie, belasting of transactiekosten. In werkelijkheid wisselen rendementen en zijn verliezen mogelijk.</p></section>
-    <section class="small-card"><div class="eyebrow">HET MODEL</div><h3 style="margin-top:7px">Hoe wordt de top 10 gekozen?</h3><p>De app rangschikt ${count||'maximaal 40'} beleggingen op een transparante interesse-indicatie. De score is geen koop- of waardeoordeel.</p><ol class="method-list"><li><b>Koersontwikkeling:</b> prestaties over 6 en 12 maanden en positie tegenover het 200-daags gemiddelde.</li><li><b>Risico:</b> koersschommelingen en afstand tot recente toppen worden meegewogen.</li><li><b>Persoonlijke afstemming:</b> defensief, gebalanceerd of groei en de gekozen horizon beïnvloeden de score.</li><li><b>Spreiding:</b> de algemene top 10 beperkt dubbels en overconcentratie in één beleggingscategorie.</li></ol><div class="mini-divider"></div><p><b>Belangrijke beperking:</b> er worden geen koers-winstverhoudingen, cashflowwaarderingen, schuldratio’s, ETF-kosten of actuele nieuwsrisico’s beoordeeld. Een sterk koersverloop maakt een belegging dus niet automatisch aantrekkelijk geprijsd.</p></section>
+    <section class="small-card"><div class="eyebrow">HET MODEL</div><h3 style="margin-top:7px">Hoe wordt de top 30 gekozen?</h3><p>De app rangschikt ${count||'maximaal 40'} beleggingen op een transparante interesse-indicatie. De score is geen koop- of waardeoordeel.</p><ol class="method-list"><li><b>Koersontwikkeling:</b> prestaties over 6 en 12 maanden en positie tegenover het 200-daags gemiddelde.</li><li><b>Risico:</b> koersschommelingen en afstand tot recente toppen worden meegewogen.</li><li><b>Persoonlijke afstemming:</b> defensief, gebalanceerd of groei en de gekozen horizon beïnvloeden de score.</li><li><b>Spreiding:</b> de algemene top 30 beperkt dubbels en overconcentratie in één beleggingscategorie.</li></ol><div class="mini-divider"></div><p><b>Belangrijke beperking:</b> er worden geen koers-winstverhoudingen, cashflowwaarderingen, schuldratio’s, ETF-kosten of actuele nieuwsrisico’s beoordeeld. Een sterk koersverloop maakt een belegging dus niet automatisch aantrekkelijk geprijsd.</p></section>
     <section class="small-card"><div class="eyebrow">GEGEVENS</div><h3 style="margin-top:6px">Databron en verversing</h3><div class="key-value"><span>Instrumenten met koersdata</span><b>${state.market.length} / ${catalog.length}</b></div><div class="key-value"><span>Laatste beursdag</span><b>${esc(state.snapshot?.latestTradingDay||'Nog niet geladen')}</b></div><div class="key-value"><span>Bron</span><b>Yahoo Finance / yfinance</b></div><p>Marktdata worden na het publiceren normaal iedere beursnacht opgehaald. Een update kan vertraagd zijn of mislukken. De verversknop controleert of een nieuwe snapshot is gepubliceerd; hij haalt geen intraday-beursdata op.</p><button type="button" class="primary-button secondary-button" data-action="refresh">Controleer op nieuwe gegevens</button></section>
     <p class="note">Voor Belgische beleggers: bekijk altijd de productdocumentatie, brokerbeschikbaarheid, fiscaliteit en risico’s vóór je belegt.</p>`;
   }
@@ -201,7 +199,7 @@
     <p class="modal-foot">* Volatiliteit en risicoklasse zijn ruwe indicatoren, geen gereguleerde risicoclassificatie. Een daling van 100% blijft voor bepaalde activa mogelijk. Historische prestaties bieden geen garantie voor toekomstige resultaten.</p></section></div>`;
   }
   function help(){
-    return `<div class="modal-layer" data-action="close-layer"><section class="modal" role="dialog" aria-modal="true" aria-label="WealthPilot installeren"><div class="grabber"></div><div class="modal-header"><h2>WealthPilot op je iPhone</h2><button class="close-btn" data-action="close">×</button></div><div class="modal-section"><h3>1 · Publiceer de app</h3><p>Upload alle bestanden naar een GitHub-repository en kies bij Settings → Pages de bron <b>GitHub Actions</b>. Start daarna de workflow 'WealthPilot · beursdata en iPhone-app' onder Actions. Open de gepubliceerde GitHub Pages-link in Safari.</p></div><div class="modal-section"><h3>2 · Zet hem op je beginscherm</h3><p>Open de website in Safari → tik op Deel → <b>Zet op beginscherm</b> (of 'Add to Home Screen') → Voeg toe. Je krijgt een app-icoon en een scherm zonder browserbalk.</p></div><div class="modal-section"><h3>3 · Gebruik de radar</h3><p>De nachtelijke workflow haalt na beursafsluiting gegevens op. De vernieuwknop controleert alleen op een recentere gepubliceerde versie. Je favorieten en risicoprofiel blijven op dit toestel bewaard.</p></div><div class="modal-section"><h3>Belangrijk</h3><p>WealthPilot koopt niets en is geen financieel adviseur. De top 10 is een transparant, koersgebaseerd startpunt voor eigen onderzoek, niet een volledige fundamentele analyse. De feed kan tijdelijk uitvallen.</p></div></section></div>`;
+    return `<div class="modal-layer" data-action="close-layer"><section class="modal" role="dialog" aria-modal="true" aria-label="WealthPilot installeren"><div class="grabber"></div><div class="modal-header"><h2>WealthPilot op je iPhone</h2><button class="close-btn" data-action="close">×</button></div><div class="modal-section"><h3>1 · Publiceer de app</h3><p>Upload alle bestanden naar een GitHub-repository en kies bij Settings → Pages de bron <b>GitHub Actions</b>. Start daarna de workflow 'WealthPilot · beursdata en iPhone-app' onder Actions. Open de gepubliceerde GitHub Pages-link in Safari.</p></div><div class="modal-section"><h3>2 · Zet hem op je beginscherm</h3><p>Open de website in Safari → tik op Deel → <b>Zet op beginscherm</b> (of 'Add to Home Screen') → Voeg toe. Je krijgt een app-icoon en een scherm zonder browserbalk.</p></div><div class="modal-section"><h3>3 · Gebruik de radar</h3><p>De nachtelijke workflow haalt na beursafsluiting gegevens op. De vernieuwknop controleert alleen op een recentere gepubliceerde versie. Je favorieten en risicoprofiel blijven op dit toestel bewaard.</p></div><div class="modal-section"><h3>Belangrijk</h3><p>WealthPilot koopt niets en is geen financieel adviseur. De top 30 is een transparant, koersgebaseerd startpunt voor eigen onderzoek, niet een volledige fundamentele analyse. De feed kan tijdelijk uitvallen.</p></div></section></div>`;
   }
   function modal(){return state.modal === 'help'||state.modal==='method'?help():state.modal?.startsWith('detail:')?details(state.modal.slice(7)):'';}
   function nav(){return `<nav class="bottom-nav" aria-label="Navigatie"><div class="nav-inner">${[['radar',icons.chart,'Radar'],['favorites',icons.star,'Bewaard'],['insight',icons.book,'Inzicht']].map(([key,icon,label])=>`<button class="nav-item ${state.tab===key?'active':''}" data-action="tab" data-tab="${key}" aria-current="${state.tab===key?'page':'false'}">${icon}<span>${label}</span></button>`).join('')}</div></nav>`;}
