@@ -187,13 +187,11 @@
       <p>${esc(message)}</p>
       <div class="guide-bottom"><span>Te onderzoeken: <strong>${esc(names[type])}</strong></span><button type="button" class="guide-button" data-action="category" data-category="${type}">Bekijk categorie ›</button></div>
       <p class="guide-caveat">Algemene indicatie op basis van termijn en risicovoorkeur, geen persoonlijk advies of oordeel over de actuele aankoopprijs.</p>
-    </section`;
+    </section>`;
   }
   function categoryOverview(){
     const all=state.market.length?state.market:catalog;
     return `<section class="type-overview" aria-label="Alle beleggingscategorieën">
-      ${guidance()}
-      ${state.category==='alles'&&!state.search?categoryOverview():''}
       <div class="section-head"><div><h2>Beleggingen per type</h2><p>Bekijk iedere categorie afzonderlijk</p></div></div>
       <div class="type-grid">${Object.keys(names).filter(key=>key!=='alles').map(key=>{
         const found=all.filter(a=>a.category===key).length,active=preferredCategory()===key;
@@ -201,9 +199,9 @@
           <span class="type-tile-top"><strong>${esc(names[key])}</strong><span>${found}</span></span>
           <small>${esc(categoryGuide[key]?.[1]||'Bekijk afzonderlijk')}</small>
           ${active?'<em>Te onderzoeken voor jouw profiel</em>':''}
-        </button`;
+        </button>`;
       }).join('')}</div>
-    </section`;
+    </section>`;
   }
   function typesView(){
     const all=state.market.length?state.market:catalog;
@@ -217,7 +215,7 @@
           <div class="type-group-content"><p>${esc(categoryGuide[key]?.[0]||names[key])}</p>
           <div class="cards">${items.slice(0,5).map((a,i)=>assetCard(a,i)).join('')}</div>
           <button type="button" class="type-all-button" data-action="category" data-category="${key}">Bekijk alle ${esc(names[key])} ›</button></div>
-        </details`;
+        </details>`;
       }).join('')}
       <p class="note">Voor kortere termijnen verdienen zekerheid, liquiditeit en kosten extra aandacht. Een score is geen voorspelling of koopadvies.</p>`;
   }
@@ -226,6 +224,8 @@
     return `${header()}<section class="hero"><div class="eyebrow">JE PERSOONLIJKE BELEGGINGSRADAR</div><h1>Groei begint met overzicht.</h1><p>De interessantste kandidaten om verder te onderzoeken. Gebouwd voor jaren, niet voor minuten.</p><div class="hero-meta"><span>${count} beleggingen in de radar</span><span class="hero-pill">HORIZON ${Number(state.horizon)} JAAR</span></div></section>
       <div class="statusbar"><span class="dot ${freshnessValue.status==='fresh'?'':freshnessValue.status}"></span><span>${esc(freshnessValue.text)}</span></div>
       ${!quoted?`<div class="notice">${icons.info}<span><strong>Voorbeeldselectie, geen actuele top 30.</strong> De app bevat al een beleggingencatalogus. De echte scores, grafieken en rangschikking verschijnen zodra de marktdataverbinding op GitHub Pages draait.</span></div>`:''}
+      ${guidance()}
+      ${state.category==='alles'&&!state.search?categoryOverview():''}
       <div class="section-head"><div><h2>${state.category==='alles'?'De top 30':`Per categorie · ${names[state.category]}`}</h2><p>${quoted?'Gerangschikt op trends, spreiding en risico':'Voorbeeld van de beleggingen die worden opgevolgd'}</p></div><button type="button" class="text-link" data-action="method">Hoe werkt dit? ›</button></div>
       <div class="controls"><label class="control"><div><span class="control-label">Jouw risicoprofiel</span><select id="risk-input" data-setting="risk" aria-label="Risicoprofiel"><option value="defensief" ${state.risk==='defensief'?'selected':''}>Defensief</option><option value="gebalanceerd" ${state.risk==='gebalanceerd'?'selected':''}>Gebalanceerd</option><option value="groei" ${state.risk==='groei'?'selected':''}>Groeigericht</option></select></div><span class="chevron">⌄</span></label><label class="control"><div><span class="control-label">Beleggingshorizon</span><select id="horizon-input" data-setting="horizon" aria-label="Beleggingshorizon"><option value="1" ${state.horizon==1?'selected':''}>1 jaar</option><option value="2" ${state.horizon==2?'selected':''}>2 jaar</option><option value="3" ${state.horizon==3?'selected':''}>3 jaar</option><option value="5" ${state.horizon==5?'selected':''}>5 jaar</option><option value="10" ${state.horizon==10?'selected':''}>10 jaar</option><option value="15" ${state.horizon==15?'selected':''}>15 jaar</option><option value="20" ${state.horizon==20?'selected':''}>20 jaar</option></select></div><span class="chevron">⌄</span></label></div>
       <div class="filters" role="group" aria-label="Beleggingstype">${Object.entries(names).map(([key,value])=>`<button type="button" class="pill ${state.category===key?'active':''}" data-action="category" data-category="${key}" aria-pressed="${state.category===key}">${value}</button>`).join('')}</div>
