@@ -159,6 +159,68 @@
     </article>`;
   }
   function header(){return `<div class="topbar"><div class="brand"><div class="logo" aria-hidden="true">${icons.chart}</div><div class="wordmark">wealth<span>pilot</span></div></div><div class="top-actions"><button type="button" class="icon-button" data-action="help" aria-label="Uitleg en installeren">${icons.info}</button><button type="button" class="icon-button ${state.fetching?'refresh-spin':''}" data-action="refresh" aria-label="Laatste gepubliceerde beursdata ophalen">${icons.refresh}</button></div></div>`;}
+
+  const categoryGuide = {
+    etf:['Brede aandelen-ETF’s','Vaak een brede basis voor een lange beleggingshorizon.'],
+    aandelen:['Losse aandelen','Meer concentratierisico dan een breed gespreid fonds.'],
+    obligaties:['Obligatie-ETF’s','Rente- en looptijdrisico blijven bestaan; niet allemaal geschikt voor 1 jaar.'],
+    vastgoed:['Beursgenoteerd vastgoed','REIT’s kunnen sterk meebewegen met rente en de aandelenmarkt.'],
+    goud:['Goudproducten','Geen rente of dividend; voornamelijk een aanvullende blootstelling.'],
+    geldmarkt:['EUR-geldmarkt-ETF’s','Lager koersrisico mogelijk, maar geen bankdeposito of kapitaalgarantie.'],
+    crypto:['Cryptovaluta','Zeer speculatief; kan fors in waarde dalen.']
+  };
+  function preferredCategory(){
+    if(Number(state.horizon)<=3)return 'geldmarkt';
+    if(state.risk==='defensief')return 'obligaties';
+    return 'etf';
+  }
+  function guidance(){
+    const h=Number(state.horizon),type=preferredCategory(),short=h<=3;
+    const message=short
+      ? 'Voor geld dat je binnen '+h+' jaar nodig hebt, verdient kapitaalbehoud prioriteit. Vergelijk ook spaar- en termijnrekeningen: die staan niet in deze beursradar. Geldmarkt-ETF’s kunnen schommelen en hebben geen depositogarantie.'
+      : type==='obligaties'
+        ? 'Bij een defensiever profiel kunnen kwalitatieve obligaties een bouwsteen zijn, eventueel samen met breed gespreide aandelen-ETF’s. Let op rente- en looptijdrisico.'
+        : 'Bij langere looptijden is een wereldwijd gespreide aandelen-ETF vaak een logisch vertrekpunt voor onderzoek. Individuele aandelen zijn eerder aanvullingen en rendement is nooit zeker.';
+    return `<section class="guide-panel" aria-label="Indicatie beleggingscategorie">
+      <div class="guide-kicker">CATEGORIE VOOR JOUW HORIZON · ${h} JAAR</div>
+      <h2>${short?'Eerst zekerheid, dan rendement.':'Welke categorie past het best?'}</h2>
+      <p>${esc(message)}</p>
+      <div class="guide-bottom"><span>Te onderzoeken: <strong>${esc(names[type])}</strong></span><button type="button" class="guide-button" data-action="category" data-category="${type}">Bekijk categorie ›</button></div>
+      <p class="guide-caveat">Algemene indicatie op basis van termijn en risicovoorkeur, geen persoonlijk advies of oordeel over de actuele aankoopprijs.</p>
+    </section`;
+  }
+  function categoryOverview(){
+    const all=state.market.length?state.market:catalog;
+    return `<section class="type-overview" aria-label="Alle beleggingscategorieën">
+      ${guidance()}
+      ${state.category==='alles'&&!state.search?categoryOverview():''}
+      <div class="section-head"><div><h2>Beleggingen per type</h2><p>Bekijk iedere categorie afzonderlijk</p></div></div>
+      <div class="type-grid">${Object.keys(names).filter(key=>key!=='alles').map(key=>{
+        const found=all.filter(a=>a.category===key).length,active=preferredCategory()===key;
+        return `<button type="button" class="type-tile ${active?'preferred':''}" data-action="category" data-category="${key}">
+          <span class="type-tile-top"><strong>${esc(names[key])}</strong><span>${found}</span></span>
+          <small>${esc(categoryGuide[key]?.[1]||'Bekijk afzonderlijk')}</small>
+          ${active?'<em>Te onderzoeken voor jouw profiel</em>':''}
+        </button`;
+      }).join('')}</div>
+    </section`;
+  }
+  function typesView(){
+    const all=state.market.length?state.market:catalog;
+    return `${header()}<div class="eyebrow">ALLE BELEGGINGSTYPES</div><h1 class="page-title">Per categorie.</h1>
+      <p class="intro-line">Alle soorten beleggingen apart, met een korte uitleg en hun best scorende kandidaten. De score voorspelt geen rendement.</p>
+      ${guidance()}
+      ${Object.keys(names).filter(key=>key!=='alles').map(key=>{
+        const items=all.filter(a=>a.category===key).map(a=>({...a,match:score(a)})).sort((a,b)=>(b.match??-1)-(a.match??-1)||a.name.localeCompare(b.name));
+        return `<details class="type-group" ${key===preferredCategory()?'open':''}>
+          <summary><span class="type-group-summary"><strong>${esc(names[key])}</strong><small>${esc(categoryGuide[key]?.[1]||'')} · ${items.length} gevolgd</small></span><span class="type-expand">⌄</span></summary>
+          <div class="type-group-content"><p>${esc(categoryGuide[key]?.[0]||names[key])}</p>
+          <div class="cards">${items.slice(0,5).map((a,i)=>assetCard(a,i)).join('')}</div>
+          <button type="button" class="type-all-button" data-action="category" data-category="${key}">Bekijk alle ${esc(names[key])} ›</button></div>
+        </details`;
+      }).join('')}
+      <p class="note">Voor kortere termijnen verdienen zekerheid, liquiditeit en kosten extra aandacht. Een score is geen voorspelling of koopadvies.</p>`;
+  }
   function home(){
     const freshnessValue=freshness(),choices=takeTop(rankedCandidates()),count=state.market.length||catalog.length,quoted=state.market.length>0;
     return `${header()}<section class="hero"><div class="eyebrow">JE PERSOONLIJKE BELEGGINGSRADAR</div><h1>Groei begint met overzicht.</h1><p>De interessantste kandidaten om verder te onderzoeken. Gebouwd voor jaren, niet voor minuten.</p><div class="hero-meta"><span>${count} beleggingen in de radar</span><span class="hero-pill">HORIZON ${Number(state.horizon)} JAAR</span></div></section>
@@ -210,10 +272,10 @@
     return `<div class="modal-layer" data-action="close-layer"><section class="modal" role="dialog" aria-modal="true" aria-label="WealthPilot installeren"><div class="grabber"></div><div class="modal-header"><h2>WealthPilot op je iPhone</h2><button class="close-btn" data-action="close">×</button></div><div class="modal-section"><h3>1 · Publiceer de app</h3><p>Upload alle bestanden naar een GitHub-repository en kies bij Settings → Pages de bron <b>GitHub Actions</b>. Start daarna de workflow 'WealthPilot · beursdata en iPhone-app' onder Actions. Open de gepubliceerde GitHub Pages-link in Safari.</p></div><div class="modal-section"><h3>2 · Zet hem op je beginscherm</h3><p>Open de website in Safari → tik op Deel → <b>Zet op beginscherm</b> (of 'Add to Home Screen') → Voeg toe. Je krijgt een app-icoon en een scherm zonder browserbalk.</p></div><div class="modal-section"><h3>3 · Gebruik de radar</h3><p>De nachtelijke workflow haalt na beursafsluiting gegevens op. De vernieuwknop controleert alleen op een recentere gepubliceerde versie. Je favorieten en risicoprofiel blijven op dit toestel bewaard.</p></div><div class="modal-section"><h3>Belangrijk</h3><p>WealthPilot koopt niets en is geen financieel adviseur. De top 30 is een transparant, koersgebaseerd startpunt voor eigen onderzoek, niet een volledige fundamentele analyse. De feed kan tijdelijk uitvallen.</p></div></section></div>`;
   }
   function modal(){return state.modal === 'help'||state.modal==='method'?help():state.modal?.startsWith('detail:')?details(state.modal.slice(7)):'';}
-  function nav(){return `<nav class="bottom-nav" aria-label="Navigatie"><div class="nav-inner">${[['radar',icons.chart,'Radar'],['favorites',icons.star,'Bewaard'],['insight',icons.book,'Inzicht']].map(([key,icon,label])=>`<button class="nav-item ${state.tab===key?'active':''}" data-action="tab" data-tab="${key}" aria-current="${state.tab===key?'page':'false'}">${icon}<span>${label}</span></button>`).join('')}</div></nav>`;}
+  function nav(){return `<nav class="bottom-nav" aria-label="Navigatie"><div class="nav-inner">${[['radar',icons.chart,'Radar'],['types',icons.book,'Types'],['favorites',icons.star,'Bewaard'],['insight',icons.chart,'Inzicht']].map(([key,icon,label])=>`<button class="nav-item ${state.tab===key?'active':''}" data-action="tab" data-tab="${key}" aria-current="${state.tab===key?'page':'false'}">${icon}<span>${label}</span></button>`).join('')}</div></nav>`;}
   function render(){
     const app=$('#app');
-    app.innerHTML=`<main class="main">${state.tab==='radar'?home():state.tab==='favorites'?favoritesView():insight()}</main>${nav()}${modal()}`;
+    app.innerHTML=`<main class="main">${state.tab==='radar'?home():state.tab==='types'?typesView():state.tab==='favorites'?favoritesView():insight()}</main>${nav()}${modal()}`;
     document.body.style.overflow=state.modal?'hidden':'';
   }
   function renderCardArea(){
@@ -253,7 +315,7 @@
     if(action==='tab'){
       state.tab=target.dataset.tab;state.category='alles';state.search='';state.modal=null;render();window.scrollTo(0,0);return;
     }
-    if(action==='category'){state.category=target.dataset.category;render();return;}
+    if(action==='category'){state.tab='radar';state.category=target.dataset.category;state.search='';render();window.scrollTo(0,0);return;}
     if(action==='detail'){state.modal=`detail:${target.dataset.ticker}`;render();return;}
     if(action==='close'||action==='close-layer'){state.modal=null;render();return;}
     if(action==='help'||action==='method'){state.modal='help';render();return;}
