@@ -1,12 +1,16 @@
 # WealthPilot — je beleggingsradar op de iPhone
 
-WealthPilot is een **installatieklare webapp (PWA)** met een daggebaseerde top 10 van interessante beleggingen om verder te onderzoeken. Het is geen iOS-app uit de App Store en koopt geen beleggingen voor je. Je kunt hem na publicatie met Safari aan het beginscherm toevoegen.
+WealthPilot is een **installatieklare webapp (PWA)** met een daggebaseerde top 30 van interessante beleggingen om verder te onderzoeken. Het is geen iOS-app uit de App Store en koopt geen beleggingen voor je. Je kunt hem na publicatie met Safari aan het beginscherm toevoegen.
 
 ## Dit zit erin
 
-- 40 kandidaten: Europese UCITS-ETF's, individuele aandelen, obligatie-ETF's, beursgenoteerd vastgoed, goud en crypto.
-- Gepersonaliseerde top 10 met risicoprofiel **defensief, gebalanceerd of groeigericht**, plus een horizon van 5, 10, 15 of 20 jaar.
+- 42 kandidaten: Europese UCITS-ETF's, individuele aandelen, obligatie-ETF's, beursgenoteerd vastgoed, goud en crypto.
+- Gepersonaliseerde top 30 met risicoprofiel **defensief, gebalanceerd of groeigericht**, plus een horizon van 1, 2, 3, 5, 10, 15 of 20 jaar.
 - Dagelijkse slotkoersen, 12-maandsgrafieken, rendementen, volatiliteit en drawdowns, **zodra de koersfeed succesvol gedraaid heeft**.
+- Afzonderlijk tabblad **Types** met categorieën, scores en onderliggende instrumenten; daarnaast categorieknoppen op de Radar.
+- **Top 30** met sortering op interessescore, rendement van de afgelopen 12 of 3 maanden, historische volatiliteit of naam.
+- Indicatie van een interessante categorie volgens horizon en risicoprofiel; **voor 1–3 jaar** waarschuwt de app nadrukkelijk voor mogelijke koersverliezen.
+- Twee EUR-geldmarkt-ETF's toegevoegd (XEON.DE en CSH2.PA); dit zijn geen bankdeposito's.
 - Bewaarlijst op het toestel, filteren, zoeken en details per belegging.
 - Een hypothetische vermogenssimulator met maandelijkse inleg en verschillende rendementspercentages.
 - Offline-ondersteuning voor de laatst opgehaalde gegevens bij normale installatie.
@@ -36,6 +40,8 @@ Dit is een indicatieve *interessescore*, geen voorspelling en geen koopadvies. H
 - de gekozen risico-instelling en horizon;
 - spreidingsregels om sterk overlappende ETF's en sectoren te beperken.
 
+**Een horizon van 1 jaar:** de rangschikking geeft prioriteit aan het beheersen van koersschommelingen, niet aan de grootste historische stijgers. Overweeg bij geld dat je zeker nodig hebt ook spaar- of termijnrekeningen, die niet in deze beursradar staan. Een geldmarkt-ETF kan verlies opleveren, kent geen bankdepositogarantie en brengt kosten en fiscaliteit mee. **Rendement over 1 jaar** in de sortering is historisch, geen voorspelling.
+
 **Niet opgenomen:** actuele waarderingsratio's, kwartaalresultaten, intrinsieke waarde, fondskosten, schulden, nieuws en diepgaande fundamentele analyses. Een score van 90 betekent **niet** een verwachte winst van 90%, 90% zekerheid, of een professioneel koopsignaal.
 
 ## Belgische beleggers
@@ -53,7 +59,7 @@ Controleer bij elke ETF/ETC het **ISIN**, de KID, accumulatie versus distributie
 
 **'Nog geen echte beursgegevens'**: kijk bij GitHub → Actions of de workflow een groene uitvoering heeft en of de stap 'Dagelijkse marktanalyse bijwerken' daadwerkelijk geslaagd is. Het script weigert fictieve prijzen of een snapshot met minder dan 8 geldige instrumenten te publiceren.
 
-**De app toont oude data**: druk op vernieuwen, kijk op de nieuwste beursdag, en controleer GitHub → Actions. Bij offline gebruik toont de PWA eventueel de laatst succesvol opgehaalde data.
+**De app toont oude data**: druk op vernieuwen, kijk op de nieuwste beursdag, en controleer GitHub → Actions. Bij offline gebruik toont de PWA eventueel de laatst succesvol opgehaalde data. De service worker gebruikt een online-first aanpak: wijzigingen verschijnen zonder nieuwe installatie.
 
 **Ik zie geen app-icoon**: open de Pages-link in Safari (niet vanuit een ingebedde browser) en gebruik **Zet op beginscherm**.
 
