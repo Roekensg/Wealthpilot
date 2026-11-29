@@ -1,7 +1,7 @@
 {
   "name": "WealthPilot — lange termijn beleggen",
   "short_name": "WealthPilot",
-  "description": "Een persoonlijke beleggingsradar met een transparante top 10.",
+  "description": "Een persoonlijke beleggingsradar met een transparante top 30.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
