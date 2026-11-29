@@ -9,10 +9,11 @@
   const categoryIcons = {etf:'ETF',aandelen:'A',obligaties:'B',vastgoed:'V',goud:'Au',geldmarkt:'€',crypto:'₿'};
   const save = (key,value) => {try{localStorage.setItem('wp-'+key,JSON.stringify(value));}catch(e){}};
   const getSaved = (key,fallback) => {try{const v=JSON.parse(localStorage.getItem('wp-'+key));return v===null?fallback:v;}catch(e){return fallback;}};
-  const state = {tab:'radar',category:'alles',risk:getSaved('risk','gebalanceerd'),horizon:getSaved('horizon',10),favorites:getSaved('favorites',[]),search:'',market:[],snapshot:null,fetching:false,modal:null,startCapital:getSaved('capital',5000),monthly:getSaved('monthly',250),calculatorYears:getSaved('years',10),offlineMode:true};
+  const state = {tab:'radar',category:'alles',risk:getSaved('risk','gebalanceerd'),horizon:getSaved('horizon',10),sort:getSaved('sort','score'),favorites:getSaved('favorites',[]),search:'',market:[],snapshot:null,fetching:false,modal:null,startCapital:getSaved('capital',5000),monthly:getSaved('monthly',250),calculatorYears:getSaved('years',10),offlineMode:true};
   if(!riskNames[state.risk]) state.risk='gebalanceerd';
   if(![1,2,3,5,10,15,20].includes(Number(state.horizon)))state.horizon=10;
   if(!Array.isArray(state.favorites))state.favorites=[];
+  if(!['score','year','quarter','risk','name'].includes(state.sort))state.sort='score';
 
   const icons = {
     chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="M3 17l6-6 4 3 7-8"/><path d="M16 6h4v4"/></svg>',
@@ -122,6 +123,19 @@
     }
     return result;
   }
+  function sortedCandidates(items){
+    const c=[...items];
+    const by=(f,desc=true)=>c.sort((a,b)=>{
+      const x=f(a),y=f(b),nx=Number.isFinite(x)?x:(desc?-Infinity:Infinity),ny=Number.isFinite(y)?y:(desc?-Infinity:Infinity);
+      return (desc?ny-nx:nx-ny)||(b.match??-1)-(a.match??-1)||a.name.localeCompare(b.name);
+    });
+    if(state.sort==='year')return by(a=>a.change12m);
+    if(state.sort==='quarter')return by(a=>a.change3m);
+    if(state.sort==='risk')return by(a=>a.volatility,false);
+    if(state.sort==='name')return c.sort((a,b)=>a.name.localeCompare(b.name,'nl-BE'));
+    return c;
+  }
+  function displayedCandidates(){return sortedCandidates(takeTop(rankedCandidates()));}
   function why(a){
     if(!hasData(a))return a.description;
     const parts=[];
@@ -209,7 +223,7 @@
       <p class="intro-line">Alle soorten beleggingen apart, met een korte uitleg en hun best scorende kandidaten. De score voorspelt geen rendement.</p>
       ${guidance()}
       ${Object.keys(names).filter(key=>key!=='alles').map(key=>{
-        const items=all.filter(a=>a.category===key).map(a=>({...a,match:score(a)})).sort((a,b)=>(b.match??-1)-(a.match??-1)||a.name.localeCompare(b.name));
+        const items=sortedCandidates(all.filter(a=>a.category===key).map(a=>({...a,match:score(a)})).sort((a,b)=>(b.match??-1)-(a.match??-1)||a.name.localeCompare(b.name)));
         return `<details class="type-group" ${key===preferredCategory()?'open':''}>
           <summary><span class="type-group-summary"><strong>${esc(names[key])}</strong><small>${esc(categoryGuide[key]?.[1]||'')} · ${items.length} gevolgd</small></span><span class="type-expand">⌄</span></summary>
           <div class="type-group-content"><p>${esc(categoryGuide[key]?.[0]||names[key])}</p>
@@ -220,7 +234,7 @@
       <p class="note">Voor kortere termijnen verdienen zekerheid, liquiditeit en kosten extra aandacht. Een score is geen voorspelling of koopadvies.</p>`;
   }
   function home(){
-    const freshnessValue=freshness(),choices=takeTop(rankedCandidates()),count=state.market.length||catalog.length,quoted=state.market.length>0;
+    const freshnessValue=freshness(),choices=displayedCandidates(),count=state.market.length||catalog.length,quoted=state.market.length>0;
     return `${header()}<section class="hero"><div class="eyebrow">JE PERSOONLIJKE BELEGGINGSRADAR</div><h1>Groei begint met overzicht.</h1><p>De interessantste kandidaten om verder te onderzoeken. Gebouwd voor jaren, niet voor minuten.</p><div class="hero-meta"><span>${count} beleggingen in de radar</span><span class="hero-pill">HORIZON ${Number(state.horizon)} JAAR</span></div></section>
       <div class="statusbar"><span class="dot ${freshnessValue.status==='fresh'?'':freshnessValue.status}"></span><span>${esc(freshnessValue.text)}</span></div>
       ${!quoted?`<div class="notice">${icons.info}<span><strong>Voorbeeldselectie, geen actuele top 30.</strong> De app bevat al een beleggingencatalogus. De echte scores, grafieken en rangschikking verschijnen zodra de marktdataverbinding op GitHub Pages draait.</span></div>`:''}
@@ -229,6 +243,13 @@
       <div class="section-head"><div><h2>${state.category==='alles'?'De top 30':`Per categorie · ${names[state.category]}`}</h2><p>${quoted?'Gerangschikt op trends, spreiding en risico':'Voorbeeld van de beleggingen die worden opgevolgd'}</p></div><button type="button" class="text-link" data-action="method">Hoe werkt dit? ›</button></div>
       <div class="controls"><label class="control"><div><span class="control-label">Jouw risicoprofiel</span><select id="risk-input" data-setting="risk" aria-label="Risicoprofiel"><option value="defensief" ${state.risk==='defensief'?'selected':''}>Defensief</option><option value="gebalanceerd" ${state.risk==='gebalanceerd'?'selected':''}>Gebalanceerd</option><option value="groei" ${state.risk==='groei'?'selected':''}>Groeigericht</option></select></div><span class="chevron">⌄</span></label><label class="control"><div><span class="control-label">Beleggingshorizon</span><select id="horizon-input" data-setting="horizon" aria-label="Beleggingshorizon"><option value="1" ${state.horizon==1?'selected':''}>1 jaar</option><option value="2" ${state.horizon==2?'selected':''}>2 jaar</option><option value="3" ${state.horizon==3?'selected':''}>3 jaar</option><option value="5" ${state.horizon==5?'selected':''}>5 jaar</option><option value="10" ${state.horizon==10?'selected':''}>10 jaar</option><option value="15" ${state.horizon==15?'selected':''}>15 jaar</option><option value="20" ${state.horizon==20?'selected':''}>20 jaar</option></select></div><span class="chevron">⌄</span></label></div>
       <div class="filters" role="group" aria-label="Beleggingstype">${Object.entries(names).map(([key,value])=>`<button type="button" class="pill ${state.category===key?'active':''}" data-action="category" data-category="${key}" aria-pressed="${state.category===key}">${value}</button>`).join('')}</div>
+      <div class="sorting-bar"><label for="sort-input">Sorteren op <select id="sort-input" data-setting="sort">
+        <option value="score" ${state.sort==='score'?'selected':''}>Interessescore</option>
+        <option value="year" ${state.sort==='year'?'selected':''}>Rendement 1 jaar</option>
+        <option value="quarter" ${state.sort==='quarter'?'selected':''}>Rendement 3 maanden</option>
+        <option value="risk" ${state.sort==='risk'?'selected':''}>Laagste volatiliteit</option>
+        <option value="name" ${state.sort==='name'?'selected':''}>Naam A–Z</option>
+      </select></label><span>Maximaal 30 keuzes</span></div>
       <label class="search-wrap">${icons.search}<input id="search-field" placeholder="Zoek een aandeel, ETF, ticker…" type="search" autocomplete="off" value="${esc(state.search)}" aria-label="Zoek beleggingen"></label>
       <div class="list-subhead"><span id="result-label">${quoted?'Analyses op basis van slotkoersen':'Onderzoeksuniversum zonder actuele rangschikking'}</span><b id="count-label">${choices.length} getoond</b></div>
       <div class="cards" id="asset-list">${choices.length?choices.map(assetCard).join(''):`<div class="empty"><h3>Geen resultaten</h3><p>Probeer een andere zoekterm of categorie.</p></div>`}</div>
@@ -251,7 +272,7 @@
     const total=Math.max(0,+state.startCapital||0)+Math.max(0,+state.monthly||0)*12*(Math.max(1,+state.calculatorYears||1));
     return `${header()}<div class="eyebrow">INZICHT EN SIMULATIE</div><h1 style="font-size:30px;margin:9px 0 0">Denk in jaren.</h1><p class="intro-line">Een sterke belegging bouw je meestal met spreiding, discipline en tijd — niet door elke koersbeweging te volgen.</p>
     <section class="small-card"><div class="eyebrow">VERMOGENSSIMULATOR</div><h3 style="margin-top:6px">Wat kan periodiek beleggen opbouwen?</h3><p>Voorbeeldberekening met vaste jaarlijkse groeipercentages, zonder garantie.</p><div class="form-row"><label for="cap-input">Startbedrag (€)</label><input data-calc="startCapital" id="cap-input" type="number" min="0" max="100000000" step="500" value="${state.startCapital}"></div><div class="form-row"><label for="month-input">Per maand (€)</label><input data-calc="monthly" id="month-input" type="number" min="0" max="10000000" step="50" value="${state.monthly}"></div><div class="form-row"><label for="years-input">Aantal jaren</label><input data-calc="calculatorYears" id="years-input" type="number" min="1" max="50" step="1" value="${state.calculatorYears}"></div><div class="mini-divider"></div><div class="key-value"><span>Totaal zelf ingelegd</span><b id="own-invested">${euro(total)}</b></div><div class="scenario-row" id="scenarios">${[3,5,7].map((p,i)=>`<div class="scenario"><span>${p}% per jaar</span><strong>${euro(values[i]).replace(/,00(?=\s*€)/,'')}</strong><small>hypothetisch</small></div>`).join('')}</div><p class="source">Vereenvoudigde samengestelde-rente-berekening. Geen verwachting, inflatiecorrectie, belasting of transactiekosten. In werkelijkheid wisselen rendementen en zijn verliezen mogelijk.</p></section>
-    <section class="small-card"><div class="eyebrow">HET MODEL</div><h3 style="margin-top:7px">Hoe wordt de top 30 gekozen?</h3><p>De app rangschikt ${count||'maximaal 40'} beleggingen op een transparante interesse-indicatie. De score is geen koop- of waardeoordeel.</p><ol class="method-list"><li><b>Koersontwikkeling:</b> prestaties over 6 en 12 maanden en positie tegenover het 200-daags gemiddelde.</li><li><b>Risico:</b> koersschommelingen en afstand tot recente toppen worden meegewogen.</li><li><b>Persoonlijke afstemming:</b> defensief, gebalanceerd of groei en de gekozen horizon beïnvloeden de score.</li><li><b>Spreiding:</b> de algemene top 30 beperkt dubbels en overconcentratie in één beleggingscategorie.</li></ol><div class="mini-divider"></div><p><b>Belangrijke beperking:</b> er worden geen koers-winstverhoudingen, cashflowwaarderingen, schuldratio’s, ETF-kosten of actuele nieuwsrisico’s beoordeeld. Een sterk koersverloop maakt een belegging dus niet automatisch aantrekkelijk geprijsd.</p></section>
+    <section class="small-card"><div class="eyebrow">HET MODEL</div><h3 style="margin-top:7px">Hoe worden de 30 kandidaten geselecteerd?</h3><p>De app rangschikt ${count||'maximaal 40'} beleggingen op een transparante interesse-indicatie. De score is geen koop- of waardeoordeel.</p><ol class="method-list"><li><b>Koersontwikkeling:</b> prestaties over 6 en 12 maanden en positie tegenover het 200-daags gemiddelde.</li><li><b>Risico:</b> koersschommelingen en afstand tot recente toppen worden meegewogen.</li><li><b>Persoonlijke afstemming:</b> defensief, gebalanceerd of groei en de gekozen horizon beïnvloeden de score.</li><li><b>Spreiding:</b> de algemene top 30 beperkt dubbels en overconcentratie in één beleggingscategorie.</li></ol><div class="mini-divider"></div><p><b>Belangrijke beperking:</b> er worden geen koers-winstverhoudingen, cashflowwaarderingen, schuldratio’s, ETF-kosten of actuele nieuwsrisico’s beoordeeld. Een sterk koersverloop maakt een belegging dus niet automatisch aantrekkelijk geprijsd.</p></section>
     <section class="small-card"><div class="eyebrow">GEGEVENS</div><h3 style="margin-top:6px">Databron en verversing</h3><div class="key-value"><span>Instrumenten met koersdata</span><b>${state.market.length} / ${catalog.length}</b></div><div class="key-value"><span>Laatste beursdag</span><b>${esc(state.snapshot?.latestTradingDay||'Nog niet geladen')}</b></div><div class="key-value"><span>Bron</span><b>Yahoo Finance / yfinance</b></div><p>Marktdata worden na het publiceren normaal iedere beursnacht opgehaald. Een update kan vertraagd zijn of mislukken. De verversknop controleert of een nieuwe snapshot is gepubliceerd; hij haalt geen intraday-beursdata op.</p><button type="button" class="primary-button secondary-button" data-action="refresh">Controleer op nieuwe gegevens</button></section>
     <p class="note">Voor Belgische beleggers: bekijk altijd de productdocumentatie, brokerbeschikbaarheid, fiscaliteit en risico’s vóór je belegt.</p>`;
   }
@@ -281,7 +302,7 @@
   function renderCardArea(){
     if(state.tab!=='radar')return;
     const el=$('#asset-list');if(!el)return;
-    const c=takeTop(rankedCandidates());
+    const c=displayedCandidates();
     el.innerHTML=c.length?c.map(assetCard).join(''):'<div class="empty"><h3>Geen resultaten</h3><p>Probeer een andere zoekterm of categorie.</p></div>';
     if($('#count-label'))$('#count-label').textContent=`${c.length} getoond`;
   }
