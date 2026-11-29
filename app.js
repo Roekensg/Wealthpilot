@@ -4,14 +4,14 @@
   'use strict';
   const $ = (selector, root=document) => root.querySelector(selector);
   const catalog = Array.isArray(window.WEALTHPILOT_CATALOG) ? window.WEALTHPILOT_CATALOG : [];
-  const names = {alles:'Alles',etf:'ETF’s',aandelen:'Aandelen',obligaties:'Obligaties',vastgoed:'Vastgoed',goud:'Goud',crypto:'Crypto'};
+  const names = {alles:'Alles',etf:'ETF’s',aandelen:'Aandelen',obligaties:'Obligaties',vastgoed:'Vastgoed',goud:'Goud',geldmarkt:'Geldmarkt',crypto:'Crypto'};
   const riskNames = {defensief:'Defensief',gebalanceerd:'Gebalanceerd',groei:'Groeigericht'};
-  const categoryIcons = {etf:'ETF',aandelen:'A',obligaties:'B',vastgoed:'V',goud:'Au',crypto:'₿'};
+  const categoryIcons = {etf:'ETF',aandelen:'A',obligaties:'B',vastgoed:'V',goud:'Au',geldmarkt:'€',crypto:'₿'};
   const save = (key,value) => {try{localStorage.setItem('wp-'+key,JSON.stringify(value));}catch(e){}};
   const getSaved = (key,fallback) => {try{const v=JSON.parse(localStorage.getItem('wp-'+key));return v===null?fallback:v;}catch(e){return fallback;}};
   const state = {tab:'radar',category:'alles',risk:getSaved('risk','gebalanceerd'),horizon:getSaved('horizon',10),favorites:getSaved('favorites',[]),search:'',market:[],snapshot:null,fetching:false,modal:null,startCapital:getSaved('capital',5000),monthly:getSaved('monthly',250),calculatorYears:getSaved('years',10),offlineMode:true};
   if(!riskNames[state.risk]) state.risk='gebalanceerd';
-  if(![5,10,15,20].includes(Number(state.horizon)))state.horizon=10;
+  if(![1,2,3,5,10,15,20].includes(Number(state.horizon)))state.horizon=10;
   if(!Array.isArray(state.favorites))state.favorites=[];
 
   const icons = {
@@ -52,29 +52,37 @@
     const label=state.snapshot?.latestTradingDay ? new Intl.DateTimeFormat('nl-BE',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${state.snapshot.latestTradingDay}T12:00:00Z`)):'onbekend';
     return age>6?{status:'stale',text:`Oudere koersen · laatste beursdag ${label} · updates controleren`}:{status:'fresh',text:`Laatste beursdag ${label} · dagelijkse slotkoersen (niet realtime)`};
   };
-  const isCategoryAllowed=(a) => state.risk!=='defensief'||a.category!=='crypto';
+  const isCategoryAllowed=() => true;
   function score(a){
     if(!hasData(a)) return null;
-    const risk=state.risk;
-    let s=62;
-    const r12=clamp(a.change12m,-32,40),r6=clamp(a.change6m??0,-24,30),trend=clamp(a.above200d??0,-28,24);
-    const horizonBonus=Number(state.horizon)>=15?1.12:Number(state.horizon)<=5?.84:1;
-    s+=r12*.30*horizonBonus+r6*.20+trend*.14;
-    const drawdown=Math.abs(Math.min(0,a.drawdown??0));
-    const vol=a.volatility??30;
+    const risk=state.risk, horizon=Number(state.horizon);
+    const vol=a.volatility??35,dd=Math.abs(Math.min(0,a.drawdown??0));
+    const r12=clamp(a.change12m,-32,40),r6=clamp(a.change6m??0,-24,30),r3=clamp(a.change3m??0,-18,25),trend=clamp(a.above200d??0,-28,24);
+    if(horizon<=3){
+      // A one-year goal cannot rely on historic momentum. Low-volatility alternatives take priority.
+      const preference={geldmarkt:26,obligaties:0,etf:-22,aandelen:-30,vastgoed:-25,goud:-22,crypto:-48};
+      const riskFactor=horizon===1?1.00:horizon===2?.77:.60;
+      let s=72+(preference[a.category]??-20)+r3*.10+r12*.06
+        -Math.max(0,vol-2.5)*riskFactor-Math.max(0,dd-1)*.48;
+      if(a.category==='obligaties') s-=8; // Duration risk: these are NOT short-term government bonds.
+      if(a.category==='crypto')s-=15;
+      if(risk==='defensief')s+=a.category==='geldmarkt'?4:-4;
+      return Math.round(clamp(s,10,94));
+    }
+    const horizonBonus=horizon>=15?1.12:horizon===5?.84:1;
+    let s=62+r12*.30*horizonBonus+r6*.20+trend*.14;
     const target=risk==='defensief'?12:risk==='gebalanceerd'?23:37;
     s-=Math.max(0,vol-target)*(risk==='defensief'?.43:risk==='gebalanceerd'?.30:.17);
-    s-=Math.max(0,drawdown-12)*.17;
+    s-=Math.max(0,dd-12)*.17;
     if(a.change6m>0&&a.above200d>0&&a.change1m<0&&a.change1m>-12)s+=3.4;
-    const bias = {
-      defensief:{etf:4,aandelen:-9,obligaties:11,vastgoed:-4,goud:1,crypto:-30},
-      gebalanceerd:{etf:7,aandelen:0,obligaties:6,vastgoed:-1,goud:1,crypto:-16},
-      groei:{etf:5,aandelen:4,obligaties:-7,vastgoed:0,goud:-3,crypto:-7}
+    const bias={
+      defensief:{etf:4,aandelen:-9,obligaties:11,vastgoed:-4,goud:1,geldmarkt:8,crypto:-30},
+      gebalanceerd:{etf:7,aandelen:0,obligaties:6,vastgoed:-1,goud:1,geldmarkt:0,crypto:-16},
+      groei:{etf:5,aandelen:4,obligaties:-7,vastgoed:0,goud:-3,geldmarkt:-13,crypto:-7}
     };
     s+=(bias[risk]?.[a.category]??0);
     if(a.category==='etf'&&a.family==='global')s+=5;
     if(a.category==='aandelen'&&a.family==='conglomerate')s+=2;
-    if(risk==='defensief'&&a.category==='crypto')s-=18;
     return Math.round(clamp(s,15,94));
   }
   function rankedCandidates(){
@@ -157,7 +165,7 @@
       <div class="statusbar"><span class="dot ${freshnessValue.status==='fresh'?'':freshnessValue.status}"></span><span>${esc(freshnessValue.text)}</span></div>
       ${!quoted?`<div class="notice">${icons.info}<span><strong>Voorbeeldselectie, geen actuele top 30.</strong> De app bevat al een beleggingencatalogus. De echte scores, grafieken en rangschikking verschijnen zodra de marktdataverbinding op GitHub Pages draait.</span></div>`:''}
       <div class="section-head"><div><h2>${state.category==='alles'?'De top 30':`Per categorie · ${names[state.category]}`}</h2><p>${quoted?'Gerangschikt op trends, spreiding en risico':'Voorbeeld van de beleggingen die worden opgevolgd'}</p></div><button type="button" class="text-link" data-action="method">Hoe werkt dit? ›</button></div>
-      <div class="controls"><label class="control"><div><span class="control-label">Jouw risicoprofiel</span><select id="risk-input" data-setting="risk" aria-label="Risicoprofiel"><option value="defensief" ${state.risk==='defensief'?'selected':''}>Defensief</option><option value="gebalanceerd" ${state.risk==='gebalanceerd'?'selected':''}>Gebalanceerd</option><option value="groei" ${state.risk==='groei'?'selected':''}>Groeigericht</option></select></div><span class="chevron">⌄</span></label><label class="control"><div><span class="control-label">Beleggingshorizon</span><select id="horizon-input" data-setting="horizon" aria-label="Beleggingshorizon"><option value="5" ${state.horizon==5?'selected':''}>5 jaar</option><option value="10" ${state.horizon==10?'selected':''}>10 jaar</option><option value="15" ${state.horizon==15?'selected':''}>15 jaar</option><option value="20" ${state.horizon==20?'selected':''}>20 jaar</option></select></div><span class="chevron">⌄</span></label></div>
+      <div class="controls"><label class="control"><div><span class="control-label">Jouw risicoprofiel</span><select id="risk-input" data-setting="risk" aria-label="Risicoprofiel"><option value="defensief" ${state.risk==='defensief'?'selected':''}>Defensief</option><option value="gebalanceerd" ${state.risk==='gebalanceerd'?'selected':''}>Gebalanceerd</option><option value="groei" ${state.risk==='groei'?'selected':''}>Groeigericht</option></select></div><span class="chevron">⌄</span></label><label class="control"><div><span class="control-label">Beleggingshorizon</span><select id="horizon-input" data-setting="horizon" aria-label="Beleggingshorizon"><option value="1" ${state.horizon==1?'selected':''}>1 jaar</option><option value="2" ${state.horizon==2?'selected':''}>2 jaar</option><option value="3" ${state.horizon==3?'selected':''}>3 jaar</option><option value="5" ${state.horizon==5?'selected':''}>5 jaar</option><option value="10" ${state.horizon==10?'selected':''}>10 jaar</option><option value="15" ${state.horizon==15?'selected':''}>15 jaar</option><option value="20" ${state.horizon==20?'selected':''}>20 jaar</option></select></div><span class="chevron">⌄</span></label></div>
       <div class="filters" role="group" aria-label="Beleggingstype">${Object.entries(names).map(([key,value])=>`<button type="button" class="pill ${state.category===key?'active':''}" data-action="category" data-category="${key}" aria-pressed="${state.category===key}">${value}</button>`).join('')}</div>
       <label class="search-wrap">${icons.search}<input id="search-field" placeholder="Zoek een aandeel, ETF, ticker…" type="search" autocomplete="off" value="${esc(state.search)}" aria-label="Zoek beleggingen"></label>
       <div class="list-subhead"><span id="result-label">${quoted?'Analyses op basis van slotkoersen':'Onderzoeksuniversum zonder actuele rangschikking'}</span><b id="count-label">${choices.length} getoond</b></div>
